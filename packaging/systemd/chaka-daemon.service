@@ -1,0 +1,25 @@
+[Unit]
+Description=Chaka Core Daemon (mihomo + hybrid Tailnet controller)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=chaka
+Group=chaka
+RuntimeDirectory=chaka
+RuntimeDirectoryMode=0750
+StateDirectory=chaka
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ExecStart=/usr/local/bin/chaka-daemon --socket /run/chaka/chaka.sock --data-dir /var/lib/chaka
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
