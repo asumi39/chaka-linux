@@ -8,9 +8,9 @@
 
 | Repository | Visibility | Stack | Status |
 | --- | --- | --- | --- |
-| `asumi39/chaka-core` | Public (MIT) | Go 1.24 · `mihomo v1.19.36` · `sing-tun@v0.4.30` | **Production · `v0.2.0`** |
-| `asumi39/chaka-macos` | Public (MIT) | SwiftPM · SwiftUI · AppKit · WKWebView | **Production · `v0.2.0`** |
-| `asumi39/chaka-windows` | Public (MIT) | .NET 8 · WinUI 3 (`ARM64` + `x64`) · WebView2 | **Preview · `v0.2.0`** |
+| `asumi39/chaka-core` | Public (MIT) | Go 1.24 · `mihomo v1.19.36` · `sing-tun@v0.4.30` | **Production · `v0.1.0`** |
+| `asumi39/chaka-macos` | Public (MIT) | SwiftPM · SwiftUI · AppKit · WKWebView | **Production · `v0.1.0`** |
+| `asumi39/chaka-windows` | Public (MIT) | .NET 8 · WinUI 3 (`ARM64` + `x64`) · WebView2 · Inno Setup 6 | **Preview · `v0.1.0`** |
 | `asumi39/chaka-linux` | Public (MIT) | Rust · GTK4 / Libadwaita · systemd | **Scaffold (not yet released)** |
 | `asumi39/chaka-android` | Public (MIT) | Kotlin · Jetpack Compose · VpnService | Scaffold |
 | `asumi39/chaka-ios` | Public (MIT) | SwiftUI · `NEPacketTunnelProvider` | Reserved scaffold |
@@ -53,7 +53,7 @@ cargo build --release --features gui
 ## Current Status & Parity Roadmap
 
 - **Current status**: Initial Rust scaffold + V2-2d icon assets (`fe55791`). No release yet.
-- **Next steps to match `chaka-macos` / `chaka-windows` `v0.2.0`**:
+- **Next steps to match `chaka-macos` / `chaka-windows` `v0.1.0`**:
   1. Update `src/protocol.rs` and `src/ipc.rs` to full `protocol/v1` parity (`core.shutdown`, `Helper`, `UpdateInfo`, announcements, tailnets, quota/activity).
   2. Implement Obsidian Indigo GTK4 / Libadwaita UI (Bootstrap, SignIn, Dashboard, 4-tab Settings, AddTailnet OAuth modal).
   3. Add StatusNotifier 3-state tray icon, XDG autostart (`.desktop` with `--silent`), `chaka://` handler, and single-instance D-Bus/socket activation.
