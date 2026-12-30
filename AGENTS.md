@@ -50,6 +50,7 @@ cargo build --release --features gui
 
 - Keep `gtk4` / `libadwaita` strictly behind the `gui` feature flag so CI and developer machines without Linux GTK headers can still run `cargo check` and unit tests.
 - Do not copy stale `protocol/v1` definitions; always mirror `chaka-core/protocol/v1/types.go` and `SPEC.md` (including `StateSnapshot.Helper`, `VersionInfo.{BinarySHA256,PID}`, and `core.shutdown`).
+- Override the reverse-DNS GTK/application ID at build time via `CHAKA_BUNDLE_ID` (default `xyz.asumi.chaka`); never hardcode private identifiers in public source control.
 
 ## Current Status & Parity Roadmap
 
