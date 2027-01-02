@@ -1,0 +1,21 @@
+[Unit]
+Description=Chaka Privileged TUN Kernel Helper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+RuntimeDirectory=chaka-kernel
+StateDirectory=chaka
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+ExecStart=/usr/local/lib/chaka/chaka-daemon --kernel-helper --socket /var/run/chaka-kernel.sock --data-dir /var/lib/chaka
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

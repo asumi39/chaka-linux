@@ -1,0 +1,173 @@
+name: Linux CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CHAKA_VERSION: "0.2.0"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout chaka-linux
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run core unit tests (without GTK headers)
+        run: cargo test --locked 2>/dev/null || cargo test
+
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout chaka-linux
+        uses: actions/checkout@v4
+        with:
+          path: chaka-linux
+
+      - name: Checkout chaka-core
+        uses: actions/checkout@v4
+        with:
+          repository: asumi39/chaka-core
+          path: chaka-core
+
+      - name: Install GTK4, Libadwaita, WebKitGTK 6.0, and DBus dev headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev \
+            libadwaita-1-dev \
+            libwebkitgtk-6.0-dev \
+            libdbus-1-dev \
+            pkg-config \
+            binutils
+
+      - name: Setup Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: chaka-core/go.sum
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: chaka-linux
+
+      - name: Run GUI feature unit tests
+        working-directory: chaka-linux
+        run: cargo test --features gui
+
+      - name: Build and package Linux release (${{ matrix.arch }})
+        working-directory: chaka-linux
+        env:
+          CHAKA_ARCH: ${{ matrix.arch }}
+          CHAKA_CORE_DIR: ${{ github.workspace }}/chaka-core
+          CHAKA_BUNDLE_ID: ${{ secrets.CHAKA_BUNDLE_ID || 'xyz.asumi.chaka' }}
+        run: ./scripts/package-linux.sh
+
+      - name: Upload tarball (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaka-linux-${{ matrix.arch }}
+          path: chaka-linux/dist/Chaka-${{ env.CHAKA_VERSION }}-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  package:
+    needs: [ test, build ]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download amd64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: chaka-linux-amd64
+          path: release-assets
+
+      - name: Download arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: chaka-linux-arm64
+          path: release-assets
+
+      - name: Generate and verify LF SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          AMD64="Chaka-${CHAKA_VERSION}-linux-amd64.tar.gz"
+          ARM64="Chaka-${CHAKA_VERSION}-linux-arm64.tar.gz"
+          test -f "$AMD64"
+          test -f "$ARM64"
+          sha256sum "$AMD64" "$ARM64" > SHA256SUMS.txt
+          ! grep -q $'\r' SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chaka-${{ env.CHAKA_VERSION }}-linux-all
+          path: release-assets/*
+          if-no-files-found: error
+
+  release:
+    needs: [ package ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download combined release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: Chaka-${{ env.CHAKA_VERSION }}-linux-all
+          path: release-assets
+
+      - name: Verify checksums before publishing
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          ! grep -q $'\r' SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/Chaka-${{ env.CHAKA_VERSION }}-linux-amd64.tar.gz
+            release-assets/Chaka-${{ env.CHAKA_VERSION }}-linux-arm64.tar.gz
+            release-assets/SHA256SUMS.txt
+          name: Chaka Linux ${{ github.ref_name }}
+          body: |
+            Chaka for Linux (`amd64` + `arm64`) — GTK4 / Libadwaita / WebKitGTK 6.0 client paired with `chaka-core v0.2.0`.
+
+            ### Highlights
+            - Native Obsidian Indigo (V2-2d) GTK4/Libadwaita UI with 4-tier HTTPS latency grading and trilingual localization (`en`, `zh-Hans`, `zh-Hant`).
+            - StatusNotifierItem 3-state system tray (`ksni`), XDG autostart (`--silent` after sign-in), single-instance socket IPC, and `chaka://` / `asumi://` URI handlers.
+            - PolicyKit-managed `chaka-kernel-helper.service` TUN helper (`CAP_NET_ADMIN`) with GNOME/KDE system proxy and `resolvectl` DNS cache flush via `chaka-core`.
+            - Official Tailscale browser OAuth + Advanced auth-key multi-tailnet management.
+            - Ephemeral WebKitGTK 6.0 H5 announcement dialog with `--chaka-*` tokens and `window.chaka` bridge.
+            - Hidden real-time **Debug Console** (`Ctrl+Shift+D` or 5-click version label in Settings → Updates) streaming redacted `core`, `mihomo`, `helper`, and `client` logs with live `RuntimeStats`.
+            - SHA-256 verified `.tar.gz` in-app updater and per-user `install.sh` / `--uninstall`.
+
+            Verify downloads against LF-only `SHA256SUMS.txt` (`sha256sum -c SHA256SUMS.txt`).
